@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>暗夜游乐场 · Arcade</title>
+<meta name="description" content="四款纯前端单文件小游戏合集：拾光·星图、黄金现货·交易模拟器、果然多·水果摊、深渊牌局。">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#08070d; --panel:#141019; --line:rgba(150,120,200,.18);
+  --txt:#ece6f4; --dim:#9a90b4; --gold:#e8c66a; --teal:#5fd0c0; --violet:#a888e0;
+}
+html,body{min-height:100%}
+body{
+  font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;
+  background:radial-gradient(1100px 700px at 50% -15%,#1b1233,transparent 60%),
+    radial-gradient(900px 600px at 12% 108%,#0c2a33,transparent 55%),
+    radial-gradient(900px 600px at 90% 106%,#2a1420,transparent 55%),
+    var(--bg);
+  color:var(--txt); -webkit-font-smoothing:antialiased; min-height:100vh; padding-bottom:56px;
+}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+header.hero{text-align:center;padding:64px 20px 34px}
+.hero h1{
+  font-family:Georgia,"Songti SC",serif;font-weight:900;font-size:clamp(38px,8vw,76px);letter-spacing:.06em;
+  background:linear-gradient(180deg,#f6e6a4,#c98bd6 55%,#7f5cc4);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 6px 18px rgba(150,100,220,.35));
+}
+.hero .sub{color:var(--dim);letter-spacing:.32em;font-size:13px;text-transform:uppercase;margin-top:8px}
+.hero p.lead{max-width:560px;margin:20px auto 0;color:#b6acce;font-size:15px;line-height:1.85}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(238px,1fr));gap:20px;margin-top:38px}
+.card{
+  position:relative;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;
+  background:linear-gradient(168deg,rgba(38,28,58,.92),rgba(16,12,24,.96));
+  border:1px solid var(--line); padding:0; min-height:258px;
+  transition:transform .18s cubic-bezier(.2,.7,.3,1),box-shadow .18s,border-color .18s;
+}
+.card:hover{transform:translateY(-6px);border-color:rgba(200,160,255,.55);box-shadow:0 20px 44px rgba(0,0,0,.5)}
+.card .glow{height:132px;position:relative;display:grid;place-items:center;font-size:62px;overflow:hidden}
+.card .glow::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 32%,var(--accent-soft),transparent 68%)}
+.card .emoji{position:relative;z-index:1;filter:drop-shadow(0 8px 16px rgba(0,0,0,.5));transition:transform .25s}
+.card:hover .emoji{transform:scale(1.12) rotate(-4deg)}
+.card .body{padding:16px 18px 20px;display:flex;flex-direction:column;flex:1}
+.card h2{font-family:Georgia,"Songti SC",serif;font-size:20px;font-weight:800;letter-spacing:.02em;margin-bottom:4px}
+.card .tag{display:inline-block;align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.08em;
+  padding:3px 9px;border-radius:20px;background:var(--accent-soft);color:var(--accent);
+  border:1px solid var(--accent);margin-bottom:10px}
+.card .desc{color:#a99fc4;font-size:13px;line-height:1.7;flex:1;margin-bottom:16px}
+.card .play{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  font-weight:800;font-size:14px;letter-spacing:.06em;padding:11px 14px;border-radius:11px;cursor:pointer;
+  color:#12101a;border:none;transition:filter .15s,transform .12s;
+  background:linear-gradient(180deg,var(--accent),#6a5228);
+  background:linear-gradient(180deg,var(--accent),color-mix(in srgb,var(--accent) 72%,#000));
+  text-align:center;
+}
+.card .play:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.card .play.disabled{background:linear-gradient(180deg,#2a2436,#1c1726);color:#6a6280;cursor:not-allowed;filter:none;transform:none}
+.card .badge{position:absolute;top:12px;right:12px;z-index:2;font-size:11px;font-weight:700;
+  padding:3px 9px;border-radius:20px;background:rgba(0,0,0,.55);border:1px solid var(--line);color:var(--dim)}
+.card.pending{opacity:.86}
+.card.pending .emoji{opacity:.55}
+footer{max-width:1080px;margin:56px auto 0;padding:24px 22px 0;border-top:1px solid var(--line);
+  color:#6f6788;font-size:12.5px;text-align:center;line-height:1.9}
+footer b{color:#9a90b4}
+@media(max-width:520px){.hero{padding:44px 16px 24px}.grid{grid-template-columns:1fr;gap:16px}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <h1>暗夜游乐场</h1>
+  <div class="sub">Single-File Web Games · 纯前端小游戏合集</div>
+  <p class="lead">四款各自独立的单文件小游戏——零依赖、离线可玩。挑一款，直接开始。</p>
+</header>
+
+<main class="wrap">
+  <div class="grid" id="grid"></div>
+</main>
+
+<footer>
+  <p>全部游戏均为 <b>单文件 HTML</b>，无后端、无依赖，数据存于浏览器本地。</p>
+  <p>© <span id="yr"></span> 暗夜游乐场 · 纯前端实验作品集</p>
+</footer>
+
+<script>
+// 游戏清单：available 为默认可用性；在 GitHub Pages 上会自动探测文件是否存在。
+const GAMES=[
+  {id:'shiguang', file:'shiguang.html', name:'拾光·星图', genre:'光路解谜', emoji:'🕯️',
+   accent:'#e8c66a', accentSoft:'rgba(232,198,106,.16)',
+   desc:'用一束光，点亮沉睡的星。旋转灯镜、分光、绕开岩石，五章三十关的光线谜题。', available:false},
+  {id:'gold', file:'gold_trader.html', name:'黄金现货 · 交易模拟器', genre:'市场模拟', emoji:'📈',
+   accent:'#f0b45a', accentSoft:'rgba(240,180,90,.16)',
+   desc:'实时K线、积存金点差、突发新闻驱动的沙盒行情。没有目标，只有你对市场的判断。', available:false},
+  {id:'guoran', file:'guoran.html', name:'果然多 · 水果摊', genre:'经营模拟', emoji:'🍉',
+   accent:'#7fe0a0', accentSoft:'rgba(127,224,160,.16)',
+   desc:'按顾客头顶的清单上货，连击与小费越滚越猛。天气、客种、无限升级，把小摊干成连锁。', available:false},
+  {id:'abyss', file:'abyss_deck.html', name:'深渊牌局 · Abyss Deck', genre:'卡牌构筑 Roguelike', emoji:'🃏',
+   accent:'#b38cf0', accentSoft:'rgba(179,140,240,.18)',
+   desc:'组牌、收遗物、读敌人意图博弈。九层深渊，一步踏错就可能万劫不复。', available:true},
+];
+
+function cardEl(g){
+  const el=document.createElement('div');
+  el.className='card'+(g.available?'':' pending');
+  el.style.setProperty('--accent',g.accent);
+  el.style.setProperty('--accent-soft',g.accentSoft);
+  el.innerHTML=
+    '<div class="glow"><span class="emoji">'+g.emoji+'</span></div>'+
+    '<div class="body">'+
+      '<span class="tag">'+g.genre+'</span>'+
+      '<h2>'+g.name+'</h2>'+
+      '<div class="desc">'+g.desc+'</div>'+
+      '<button class="play'+(g.available?'':' disabled')+'" data-file="'+g.file+'"'+(g.available?'':' disabled')+'>'+
+        (g.available?'▶ 开始游戏':'文件待加入')+'</button>'+
+    '</div>';
+  if(!g.available){const b=document.createElement('span');b.className='badge';b.textContent='待加入';el.appendChild(b);}
+  return el;
+}
+
+const grid=document.getElementById('grid');
+GAMES.forEach(g=>grid.appendChild(cardEl(g)));
+
+// 在 http(s)（如 GitHub Pages）下自动探测文件是否存在，缺失则置灰
+if(location.protocol==='http:'||location.protocol==='https:'){
+  GAMES.forEach(g=>{
+    fetch('games/'+g.file,{method:'HEAD'}).then(r=>{
+      if(!r.ok && g.available){ // 声称可用但实际缺失
+        const card=grid.querySelector('[data-file="'+g.file+'"]');
+        if(card){card.disabled=true;card.classList.add('disabled');card.textContent='文件缺失';}
+      }
+      if(r.ok && !g.available){ // 实际存在但默认标缺失 → 点亮
+        const btn=grid.querySelector('[data-file="'+g.file+'"]');
+        if(btn){btn.disabled=false;btn.classList.remove('disabled');btn.textContent='▶ 开始游戏';
+          btn.closest('.card').classList.remove('pending');
+          const badge=btn.closest('.card').querySelector('.badge'); if(badge)badge.remove();}
+      }
+    }).catch(()=>{});
+  });
+}
+
+// 点击进入游戏
+grid.addEventListener('click',e=>{
+  const btn=e.target.closest('.play');
+  if(!btn||btn.disabled)return;
+  window.location.href='games/'+btn.dataset.file;
+});
+
+document.getElementById('yr').textContent=new Date().getFullYear();
+</script>
+</body>
+</html>
