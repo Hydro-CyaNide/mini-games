@@ -1,15 +1,11 @@
-# 系统与编辑器
+# OS / editor junk
 .DS_Store
 Thumbs.db
 *.swp
-.idea/
+*~
 .vscode/
+.idea/
 
-# 依赖与构建（本项目为纯静态，一般用不到）
+# logs & deps (not used, but keep clean)
+npm-debug.log*
 node_modules/
-dist/
-build/
-
-# 日志与临时文件
-*.log
-*.tmp
