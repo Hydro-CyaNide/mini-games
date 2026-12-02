@@ -1165,6 +1165,7 @@
   }
   if (canvas.addEventListener){
     canvas.addEventListener('pointerdown', function(e){
+      ensureAudioRunning();
       const p = posOf(e);
       pointer.x = p.x; pointer.y = p.y;
       pointer.sx = p.x; pointer.sy = p.y;
@@ -1235,6 +1236,7 @@
   // 键盘快捷键：1-5 选工具 · R 随机 · M 静音 · 空格 光爆
   if (window.addEventListener){
     window.addEventListener('keydown', function(e){
+      ensureAudioRunning();
       const k = e.key;
       if (k >= '1' && k <= '5'){ setTool(['light','feed','fish','jelly','plant'][(+k) - 1]); blip(); }
       else if (k === 'r' || k === 'R'){ randomScene(); blip(); }
@@ -1249,10 +1251,7 @@
   }
   const btnSound = document.getElementById('btnSound');
   if (btnSound && btnSound.addEventListener){
-    btnSound.addEventListener('click', function(){
-      const on = toggleSound();
-      if (on) btnSound.classList.add('on'); else btnSound.classList.remove('on');
-    });
+    btnSound.addEventListener('click', function(){ toggleSound(); });
   }
 
   // 开场/提示淡出
@@ -1268,13 +1267,13 @@
     hintEl.style.opacity = '0';
   }
   if (introEl && introEl.addEventListener){
-    introEl.addEventListener('pointerdown', function(){ started = true; hideIntro(); hideHint(); });
+    introEl.addEventListener('pointerdown', function(){ ensureAudioRunning(); started = true; hideIntro(); hideHint(); });
   }
   // 无操作一段时间后提示也淡出
   setTimeout(hideHint, 9000);
 
-  // ============ 声音（可选，柔和环境音） ============
-  let audioCtx = null, masterGain = null, audioOn = false, padStarted = false;
+  // ============ 声音（柔和环境音 · 默认开启） ============
+  let audioCtx = null, masterGain = null, audioOn = true, padStarted = false;
   const PENTA = [220, 246.94, 293.66, 329.63, 392, 440, 493.88, 587.33];
   function initAudio(){
     if (audioCtx) return true;
@@ -1283,7 +1282,7 @@
       if (!AC) return false;
       audioCtx = new AC();
       masterGain = audioCtx.createGain();
-      masterGain.gain.value = 0;
+      masterGain.gain.value = 0.0;
       masterGain.connect(audioCtx.destination);
       const freqs = [110, 164.81, 220, 277.18];
       for (let i = 0; i < freqs.length; i++){
@@ -1299,13 +1298,31 @@
       return true;
     } catch (e){ audioCtx = null; return false; }
   }
-  function toggleSound(){
-    if (!initAudio()) return false;
-    audioOn = !audioOn;
+  function updateSoundBtn(){
+    if (btnSound && btnSound.classList){
+      if (audioOn) btnSound.classList.add('on'); else btnSound.classList.remove('on');
+    }
+  }
+  function rampTo(target){
+    if (!masterGain || !audioCtx) return;
     const now = audioCtx.currentTime;
     masterGain.gain.cancelScheduledValues(now);
     masterGain.gain.setValueAtTime(masterGain.gain.value, now);
-    masterGain.gain.linearRampToValueAtTime(audioOn ? 0.6 : 0.0, now + 1.2);
+    masterGain.gain.linearRampToValueAtTime(target, now + 1.2);
+  }
+  // 恢复音频上下文（浏览器首次需用户手势）——一旦有手势就淡入
+  function ensureAudioRunning(){
+    if (!initAudio()) return;
+    if (audioCtx.state === 'suspended' && audioCtx.resume){ try { audioCtx.resume(); } catch (e){} }
+    rampTo(audioOn ? 0.6 : 0.0);
+    updateSoundBtn();
+  }
+  function toggleSound(){
+    if (!initAudio()) return false;
+    if (audioCtx.state === 'suspended' && audioCtx.resume){ try { audioCtx.resume(); } catch (e){} }
+    audioOn = !audioOn;
+    rampTo(audioOn ? 0.6 : 0.0);
+    updateSoundBtn();
     return audioOn;
   }
   function blip(){
@@ -1378,6 +1395,17 @@
   // ============ 启动 ============
   resize();
   populate();
+  updateSoundBtn();
+  // 尝试立即开启声音；若浏览器要求手势，则首次交互时自动淡入
+  (function bootAudio(){
+    if (initAudio() && audioCtx.state === 'running'){ rampTo(0.6); }
+    if (window.addEventListener){
+      const kick = function(){ ensureAudioRunning(); };
+      window.addEventListener('pointerdown', kick, { once: true });
+      window.addEventListener('keydown', kick, { once: true });
+      window.addEventListener('touchstart', kick, { once: true });
+    }
+  })();
   requestAnimationFrame(frame);
 })();
 </script>
