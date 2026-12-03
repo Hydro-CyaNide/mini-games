@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>暗夜游乐场 · Arcade</title>
-<meta name="description" content="九款纯前端单文件小游戏合集：风暴拆城·Storm Over City、黄金现货·交易模拟器、矿脉狂挖、和弦练习室、深海微光、团团云养宠物、果然多·水果摊、拾光·星图、深渊牌局。">
+<meta name="description" content="十款纯前端单文件小游戏合集：甜蜜消消乐·Sugar Blast、风暴拆城·Storm Over City、黄金现货·交易模拟器、矿脉狂挖、和弦练习室、深海微光、团团云养宠物、果然多·水果摊、拾光·星图、深渊牌局。">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
@@ -74,7 +74,7 @@ footer b{color:#9a90b4}
 <header class="hero">
   <h1>暗夜游乐场</h1>
   <div class="sub">Single-File Web Games · 纯前端小游戏合集</div>
-  <p class="lead">九款各自独立的单文件小游戏——零依赖、离线可玩。挑一款，直接开始。</p>
+  <p class="lead">十款各自独立的单文件小游戏——零依赖、离线可玩。挑一款，直接开始。</p>
 </header>
 
 <main class="wrap">
@@ -89,6 +89,9 @@ footer b{color:#9a90b4}
 <script>
 // 游戏清单（顺序即大厅展示顺序）：文件名对应 game/ 目录下的单文件 HTML。
 const GAMES=[
+  {id:'sugarblast', file:'match3.html', name:'甜蜜消消乐 · Sugar Blast', genre:'休闲消除', emoji:'🍬',
+   accent:'#ff8fd8', accentSoft:'rgba(255,143,216,.18)',
+   desc:'经典三消拉满花样：条纹、彩虹炸弹、爆炸宝珠连锁引爆，20 关玩遍收集、果冻、冰块、碎石，还有 FEVER 狂热与 SUGAR CRUSH 收尾，通关解锁无尽模式。'},
   {id:'stormcity', file:'storm_city.html', name:'风暴拆城 · Storm Over City', genre:'风暴破坏', emoji:'🌪️',
    accent:'#82a6e6', accentSoft:'rgba(130,166,230,.16)',
    desc:'一片荒地在眼前长成巨城：画圈唤龙卷、横甩起狂风、落雷拆楼，也能先掀风暴再放晴看他们重建。城市终会铺满全屏，金茂、小蛮腰、开瓶器这些奇迹也拔地而起。'},
