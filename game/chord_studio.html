@@ -182,13 +182,13 @@ main{flex:1;min-height:0;overflow-y:auto;padding:4px 2px 14px;-webkit-overflow-s
     <section id="view-free" class="view hidden">
       <div class="free-head">
         <h2>自由演奏 · Free Play</h2>
-        <p>点琴键，或用键盘 A S D F G H J K … 弹奏；试试下方的和弦垫当伴奏。</p>
+        <p>点琴键或用键盘 A S D F G H J K … 弹奏；<b>手指/鼠标按住琴键横向滑动，可连续演奏不同音（滑奏）</b>；试试下方的和弦垫当伴奏。</p>
       </div>
       <div class="free-controls">
         <button id="btnOctDown" class="ghost">◀ 八度</button>
         <button id="btnOctUp" class="ghost">八度 ▶</button>
         <button id="btnSustain" class="ghost toggle">🎶 延音</button>
-        <button id="btnArp" class="ghost toggle">〰️ 琶音</button>
+        <button id="btnArp" class="ghost toggle">〰️ 琶音/滑奏</button>
         <button id="btnProg" class="ghost">▶ 示例进行 C-G-Am-F</button>
         <span id="octLabel"></span>
       </div>
@@ -329,17 +329,21 @@ const Audio={
     vg.gain.exponentialRampToValueAtTime(Math.max(peak*0.5,0.0002),t+0.3);
     vg.gain.exponentialRampToValueAtTime(Math.max(peak*0.14,0.0001),t+1.5);
     for(const o of oscs){ o.start(t); }
-    return {vg:vg,oscs:oscs,ctx:ctx,alive:true};
+    return {vg:vg,oscs:oscs,ctx:ctx,alive:true,state:'on'};
   },
-  stopVoice(v){
-    if(!v||!v.alive) return; v.alive=false;
-    const ctx=v.ctx, t=ctx.currentTime;
-    const g=v.vg.gain;
-    g.cancelScheduledValues(t);
-    try{ g.setValueAtTime(Math.max(g.value,0.0001),t); }catch(e){ g.setValueAtTime(0.0001,t); }
-    g.exponentialRampToValueAtTime(0.0001,t+0.2);
-    for(const o of v.oscs){ try{ o.stop(t+0.24); }catch(e){} }
+  _release(v,fade,state){
+    if(!v||v.state==='stopped') return;
+    const ctx=v.ctx, t=ctx.currentTime, g=v.vg.gain;
+    try{ g.cancelScheduledValues(t); }catch(e){}
+    let cur=0.0001; try{ cur=Math.max(g.value,0.0001); }catch(e){ cur=0.0001; }
+    try{ g.setValueAtTime(cur,t); g.exponentialRampToValueAtTime(0.0001,t+fade); }catch(e){}
+    for(const o of v.oscs){ try{ o.stop(t+fade+0.06); }catch(e){} }
+    v.state=state||'stopped'; v.alive=(v.state!=='stopped');
   },
+  stopVoice(v){ this._release(v,0.22,'stopped'); },
+  sustain(v){ this._release(v,3.2,'sustaining'); },
+  arpRelease(v){ this._release(v,1.6,'releasing'); },
+  cut(v){ this._release(v,0.16,'stopped'); },
   pluck(midi,dur,vel){
     const v=this.startVoice(midi,vel);
     if(v){ setTimeout(()=>this.stopVoice(v),(dur||1.5)*1000); }
@@ -362,6 +366,7 @@ let selection=new Set();
 let solved=false;
 let lock=false;
 let freeVoices={};
+let sustained=new Set();
 let freeStart=60;
 let sustain=false;
 let arpOn=false;
@@ -369,6 +374,7 @@ let arpOn=false;
 /* ================= 渲染钢琴 ================= */
 function renderPiano(start){
   const piano=document.getElementById('piano');
+  ensurePianoInput();
   piano.innerHTML='';
   keyEls.clear();
   currentRenderStart=start;
@@ -398,45 +404,98 @@ function renderPiano(start){
     bindKeyEl(k);
   });
 }
-function bindKeyEl(el){
-  const midi=parseInt(el.dataset.midi,10);
-  el.addEventListener('pointerdown',function(ev){
-    ev.preventDefault();
-    try{ el.setPointerCapture(ev.pointerId); }catch(e){}
-    keyDown(midi,el);
+/* ===== 输入：容器级指针处理，支持手指/鼠标在琴键上滑动连续演奏 ===== */
+let ptrId=null, ptrMidi=null;
+function hitMidiAt(x,y){
+  let el=null;
+  try{ el=document.elementFromPoint?document.elementFromPoint(x,y):null; }catch(e){ el=null; }
+  while(el){
+    if(el.dataset && el.dataset.midi!=null && el.className && /(^|\s)key(\s|$)/.test(el.className)){
+      return parseInt(el.dataset.midi,10);
+    }
+    el=el.parentNode;
+  }
+  return null;
+}
+function bindKeyEl(){}  /* 逐键绑定已改为容器统一处理，保留空实现兼容 */
+function ensurePianoInput(){
+  const piano=document.getElementById('piano');
+  if(!piano || piano.__bound) return;
+  piano.__bound=true;
+  piano.addEventListener('pointerdown',function(e){
+    Audio.init();
+    try{ e.preventDefault(); }catch(_){}
+    ptrId=e.pointerId; ptrMidi=null;
+    try{ piano.setPointerCapture(e.pointerId); }catch(_){}
+    const m=hitMidiAt(e.clientX,e.clientY);
+    if(m!=null){ ptrMidi=m; pressMidi(m,true); }
   });
-  el.addEventListener('pointerup',function(ev){
-    keyUp(midi,el);
-    try{ el.releasePointerCapture(ev.pointerId); }catch(e){}
+  piano.addEventListener('pointermove',function(e){
+    if(ptrId===null || e.pointerId!==ptrId) return;
+    if(e.pointerType==='mouse' && e.buttons===0) return;
+    const m=hitMidiAt(e.clientX,e.clientY);
+    if(m===ptrMidi) return;
+    if(ptrMidi!=null) releaseMidi(ptrMidi);
+    ptrMidi=m;
+    if(m!=null) pressMidi(m, mode==='free'); // 自由演奏：滑过即演奏不同音；闯关：滑动只发声不选择
   });
-  el.addEventListener('pointercancel',function(){ keyUp(midi,el); });
+  function endPtr(e){
+    if(ptrId===null) return;
+    if(e && e.pointerId!==undefined && e.pointerId!==ptrId && e.type!=='pointercancel') return;
+    if(ptrMidi!=null){ releaseMidi(ptrMidi); }
+    ptrId=null; ptrMidi=null;
+  }
+  piano.addEventListener('pointerup',endPtr);
+  piano.addEventListener('pointercancel',endPtr);
+  piano.addEventListener('contextmenu',function(e){ try{ e.preventDefault(); }catch(_){} });
+  window.addEventListener('pointerup',endPtr);
+  window.addEventListener('pointercancel',endPtr);
+  piano.__endPtr=endPtr;
+}
+function resetPointer(){
+  const piano=document.getElementById('piano');
+  if(piano && piano.__endPtr){ try{ piano.__endPtr({}); }catch(e){} }
+  ptrId=null; ptrMidi=null;
 }
 
 /* ================= 按键处理 ================= */
-function keyDown(midi,el){
+function pressMidi(midi, allowSelect){
   Audio.init();
   if(pressed.has(midi)) return;
   pressed.add(midi);
+  const el=keyEls.get(midi);
   if(el) el.classList.add('press');
   if(mode==='free'){
     if(freeVoices[midi]){ Audio.stopVoice(freeVoices[midi]); }
     freeVoices[midi]=Audio.startVoice(midi,0.95);
   }else{
-    Audio.pluck(midi,1.5,0.95);
-    if(!solved && !lock) handleSelect(midi);
+    try{ Audio.pluck(midi,1.5,0.95); }catch(e){}
+    if(allowSelect!==false && !solved && !lock) handleSelect(midi);
   }
 }
-function keyUp(midi,el){
+function releaseMidi(midi){
   if(!pressed.has(midi)) return;
   pressed.delete(midi);
+  const el=keyEls.get(midi);
   if(el) el.classList.remove('press');
   if(mode==='free'){
-    if(!sustain){
-      const v=freeVoices[midi];
-      if(v){ Audio.stopVoice(v); delete freeVoices[midi]; }
+    const v=freeVoices[midi];
+    if(v){
+      delete freeVoices[midi];
+      if(sustain){ sustained.add(v); Audio.sustain(v); setTimeout(function(){ sustained.delete(v); },3600); capSustain(); }
+      else if(arpOn){ Audio.arpRelease(v); }
+      else { Audio.stopVoice(v); }
     }
   }
 }
+function capSustain(){
+  if(sustained.size>18){
+    const it=sustained.values(); const first=it.next().value;
+    if(first){ Audio.cut(first); sustained.delete(first); }
+  }
+}
+function keyDown(midi){ pressMidi(midi,true); }
+function keyUp(midi){ releaseMidi(midi); }
 function clearPressed(){ pressed.clear(); keyEls.forEach(el=>el.classList.remove('press')); }
 function resetKeyVisuals(){ pressed.clear(); selection.clear(); keyEls.forEach(el=>el.classList.remove('press','sel','correct','wrong','hint')); }
 
@@ -496,22 +555,25 @@ function onCorrectBuild(){
   completed.add(levelIndex); save();
   markCorrect();
   setFeedback('✅ 太棒了，完全正确！','ok');
-  Audio.chord(chordNotes(LESSONS[levelIndex].root,LESSONS[levelIndex].type),0.9,70);
+  try{ Audio.chord(chordNotes(LESSONS[levelIndex].root,LESSONS[levelIndex].type),0.9,70); }catch(e){}
   document.getElementById('btnNext').disabled=false;
   document.getElementById('btnNext').focus();
 }
 function onWrongBuild(){
+  if(lock) return;
   lock=true;
+  const lesson=LESSONS[levelIndex];
   const sel=[...selection];
   sel.forEach(m=>{ const el=keyEls.get(m); if(el){ el.classList.add('wrong'); } });
   setFeedback('❌ 还差一点，再想想～（红色是错误的音）','no');
-  Audio.pluck(LESSONS[levelIndex].root-1,0.4,0.7);
+  // 先安排解锁：任何后续（如音频）异常都不会把本关卡死在 lock 状态
   setTimeout(()=>{
     sel.forEach(m=>{ const el=keyEls.get(m); if(el) el.classList.remove('wrong'); });
     selection.clear();
     updateSelectionUI();
     lock=false;
-  },760);
+  },820);
+  try{ Audio.pluck(Math.max(36,lesson.root-1),0.4,0.7); }catch(e){}
 }
 
 /* ================= 关卡渲染 ================= */
@@ -694,8 +756,9 @@ function toggleSustain(){
   sustain=!sustain;
   document.getElementById('btnSustain').classList.toggle('on',sustain);
   if(!sustain){
-    for(const k in freeVoices){ Audio.stopVoice(freeVoices[k]); }
-    freeVoices={};
+    // 抬起“延音踏板”：已松开仍在延续的音立即制音（按住的键不受影响，松手时才收尾）
+    sustained.forEach(v=>{ try{ Audio.cut(v); }catch(e){} });
+    sustained.clear();
   }
 }
 function toggleArp(){
@@ -703,8 +766,10 @@ function toggleArp(){
   document.getElementById('btnArp').classList.toggle('on',arpOn);
 }
 function stopAllFree(){
-  for(const k in freeVoices){ Audio.stopVoice(freeVoices[k]); }
+  for(const k in freeVoices){ try{ Audio.stopVoice(freeVoices[k]); }catch(e){} }
   freeVoices={};
+  sustained.forEach(v=>{ try{ Audio.cut(v); }catch(e){} });
+  sustained.clear();
 }
 function updateOctLabel(){
   document.getElementById('octLabel').textContent=noteName(freeStart)+' – '+noteName(freeStart+24);
@@ -716,7 +781,7 @@ function switchMode(m){
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.mode===m));
   document.getElementById('view-challenge').classList.toggle('hidden',m!=='challenge');
   document.getElementById('view-free').classList.toggle('hidden',m!=='free');
-  stopAllFree(); clearPressed(); selection.clear();
+  resetPointer(); stopAllFree(); clearPressed(); selection.clear();
   if(m==='challenge'){
     renderPiano(60);
     loadLevel(levelIndex);
@@ -786,8 +851,8 @@ function init(){
 
   window.addEventListener('keydown',onKeyDownKB);
   window.addEventListener('keyup',onKeyUpKB);
-  window.addEventListener('blur',()=>{ clearPressed(); if(mode==='free') stopAllFree(); });
-  document.addEventListener('visibilitychange',()=>{ if(document.hidden){ clearPressed(); stopAllFree(); } });
+  window.addEventListener('blur',()=>{ resetPointer(); clearPressed(); if(mode==='free') stopAllFree(); });
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden){ resetPointer(); clearPressed(); stopAllFree(); } });
   ['pointerdown','touchstart'].forEach(ev=>window.addEventListener(ev,()=>Audio.init(),{passive:true}));
 
   switchMode('challenge');
