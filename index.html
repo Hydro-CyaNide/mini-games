@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>暗夜游乐场 · Arcade</title>
-<meta name="description" content="十款纯前端单文件小游戏合集：甜蜜消消乐·Sugar Blast、风暴拆城·Storm Over City、黄金现货·交易模拟器、矿脉狂挖、和弦练习室、深海微光、团团云养宠物、果然多·水果摊、拾光·星图、深渊牌局。">
+<meta name="description" content="十一款纯前端单文件小游戏合集：甜蜜消消乐·Sugar Blast、风暴拆城·Storm Over City、黄金现货·交易模拟器、矿脉狂挖、和弦练习室、深海微光、团团云养宠物、果然多·水果摊、拾光·星图、深渊牌局、妈妈的生日派对。">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
@@ -74,7 +74,7 @@ footer b{color:#9a90b4}
 <header class="hero">
   <h1>暗夜游乐场</h1>
   <div class="sub">Single-File Web Games · 纯前端小游戏合集</div>
-  <p class="lead">十款各自独立的单文件小游戏——零依赖、离线可玩。挑一款，直接开始。</p>
+  <p class="lead">十一款各自独立的单文件小游戏——零依赖、离线可玩。挑一款，直接开始。</p>
 </header>
 
 <main class="wrap">
@@ -118,7 +118,10 @@ const GAMES=[
    desc:'用一束光，点亮沉睡的星。旋转灯镜、分光一分为二，绕开岩石与沉灯，五章三十关。'},
   {id:'abyss', file:'abyss_deck.html', name:'深渊牌局 · Abyss Deck', genre:'卡牌构筑 Roguelike', emoji:'🃏',
    accent:'#b38cf0', accentSoft:'rgba(179,140,240,.18)',
-   desc:'组牌、收遗物、读敌人意图博弈。九层深渊，一步踏错就可能万劫不复。'}
+   desc:'组牌、收遗物、读敌人意图博弈。九层深渊，一步踏错就可能万劫不复。'},
+  {id:'mombirthday', file:'mom_birthday.html', name:'妈妈的生日派对 · Happy Birthday', genre:'暖心祝福', emoji:'🎂',
+   accent:'#ff8fb1', accentSoft:'rgba(255,143,177,.18)',
+   desc:'移动小篮子接住掉落的生日礼物，把「妈妈生日快乐」一份份点亮——满屏烟花、彩纸与循环生日歌，一份送给妈妈的暖心小礼物。'}
 ];
 
 function cardEl(g, i){
